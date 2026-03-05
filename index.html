@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>IR Ranking Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Fraunces:ital,wght@0,300;0,600;0,700;1,300;1,600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0a0c0e;
+  --bg1:      #0f1216;
+  --bg2:      #141820;
+  --border:   #1e2530;
+  --border2:  #252d38;
+  --amber:    #e6b44a;
+  --amber-dim:#7a5c1e;
+  --blue:     #7eb8f7;
+  --green:    #4caf7d;
+  --text:     #c2c8d4;
+  --text-dim: #4a5568;
+  --text-mid: #8892a4;
+  --white:    #e8eaed;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+
+/* ── Noise texture overlay ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+}
+
+/* ── Grid lines ── */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 60px 60px;
+  opacity: 0.18;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── NAV ── */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2.5rem;
+  height: 56px;
+  background: rgba(10,12,14,0.92);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+}
+
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--white);
+  letter-spacing: -0.01em;
+}
+.nav-logo .dot {
+  width: 7px; height: 7px;
+  background: var(--amber);
+  border-radius: 50%;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50%      { opacity:0.5; transform:scale(0.75); }
+}
+
+.nav-links {
+  display: flex;
+  gap: 2rem;
+  list-style: none;
+}
+.nav-links a {
+  font-size: 0.65rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.nav-links a:hover { color: var(--amber); }
+
+.nav-badge {
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: #0f1f0f;
+  color: var(--green);
+  border: 1px solid #1a3a1a;
+  border-radius: 3px;
+  padding: 3px 10px;
+}
+
+/* ── HERO ── */
+.hero {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 120px 2.5rem 80px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-bottom: 1.5rem;
+  opacity: 0;
+  animation: fadeUp 0.6s 0.1s forwards;
+}
+.hero-eyebrow::before {
+  content: '';
+  width: 24px; height: 1px;
+  background: var(--amber);
+}
+
+.hero h1 {
+  font-family: 'Fraunces', serif;
+  font-size: clamp(2.8rem, 6vw, 5.2rem);
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--white);
+  letter-spacing: -0.03em;
+  margin-bottom: 1.5rem;
+  opacity: 0;
+  animation: fadeUp 0.7s 0.2s forwards;
+}
+.hero h1 em {
+  font-style: italic;
+  color: var(--amber);
+}
+
+.hero-desc {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.82rem;
+  color: var(--text-mid);
+  max-width: 520px;
+  line-height: 1.8;
+  margin-bottom: 2.5rem;
+  opacity: 0;
+  animation: fadeUp 0.7s 0.3s forwards;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  opacity: 0;
+  animation: fadeUp 0.7s 0.4s forwards;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: #0a0c0e;
+  background: var(--amber);
+  border: 1px solid var(--amber);
+  border-radius: 3px;
+  padding: 0.65rem 1.6rem;
+  text-decoration: none;
+  transition: all 0.15s;
+}
+.btn-primary:hover { background: #f0c060; border-color: #f0c060; }
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-mid);
+  background: transparent;
+  border: 1px solid var(--border2);
+  border-radius: 3px;
+  padding: 0.65rem 1.6rem;
+  text-decoration: none;
+  transition: all 0.15s;
+}
+.btn-ghost:hover { color: var(--white); border-color: var(--text-mid); }
+
+/* ── TERMINAL BLOCK ── */
+.terminal-wrap {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 420px;
+  opacity: 0;
+  animation: fadeLeft 0.8s 0.5s forwards;
+}
+@media (max-width: 960px) { .terminal-wrap { display: none; } }
+
+.terminal {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+}
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+}
+.terminal-dot { width:10px;height:10px;border-radius:50%; }
+.terminal-body {
+  padding: 1.2rem 1.4rem;
+  font-size: 0.72rem;
+  line-height: 2;
+}
+.t-cmd  { color: var(--amber); }
+.t-out  { color: var(--text-mid); }
+.t-ok   { color: var(--green); }
+.t-doc  { color: var(--blue); }
+.t-num  { color: #c47ef5; }
+.t-cursor {
+  display: inline-block;
+  width: 7px; height: 13px;
+  background: var(--amber);
+  vertical-align: middle;
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* ── STATS BAR ── */
+.stats-bar {
+  position: relative; z-index:1;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg1);
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.stat-item {
+  flex: 1;
+  min-width: 160px;
+  padding: 1.6rem 2rem;
+  border-right: 1px solid var(--border);
+  opacity: 0;
+  animation: fadeUp 0.6s forwards;
+}
+.stat-item:last-child { border-right: none; }
+.stat-num {
+  font-family: 'Fraunces', serif;
+  font-size: 2.2rem;
+  font-weight: 600;
+  color: var(--amber);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  margin-bottom: 0.3rem;
+}
+.stat-label {
+  font-size: 0.6rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* ── SECTION ── */
+section {
+  position: relative; z-index:1;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 6rem 2.5rem;
+}
+
+.section-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 1rem;
+}
+.section-tag::before {
+  content: '';
+  width: 16px; height: 1px;
+  background: var(--text-dim);
+}
+
+section h2 {
+  font-family: 'Fraunces', serif;
+  font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+  font-weight: 600;
+  color: var(--white);
+  letter-spacing: -0.02em;
+  margin-bottom: 1rem;
+  line-height: 1.15;
+}
+section .lead {
+  font-size: 0.82rem;
+  color: var(--text-mid);
+  max-width: 540px;
+  margin-bottom: 3rem;
+  line-height: 1.85;
+}
+
+/* ── MODELS GRID ── */
+.models-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.model-card {
+  background: var(--bg1);
+  padding: 1.6rem;
+  transition: background 0.2s;
+  cursor: default;
+}
+.model-card:hover { background: var(--bg2); }
+.model-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+}
+.model-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--white);
+  letter-spacing: 0.02em;
+}
+.model-tag {
+  font-size: 0.55rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-radius: 2px;
+  padding: 2px 6px;
+}
+.tag-prob   { background:#1a2a1a; color:var(--green);  border:1px solid #2a4a2a; }
+.tag-vec    { background:#1a1a2a; color:var(--blue);   border:1px solid #2a2a4a; }
+.tag-bool   { background:#2a2010; color:#d4a843;       border:1px solid #4a3820; }
+.tag-neural { background:#2a1a2a; color:#c47ef5;       border:1px solid #4a2a4a; }
+.tag-learn  { background:#1a2a2a; color:#4cc9c9;       border:1px solid #2a4a4a; }
+
+.model-formula {
+  font-size: 0.68rem;
+  color: var(--amber);
+  margin-bottom: 0.6rem;
+  padding: 0.4rem 0.6rem;
+  background: rgba(230,180,74,0.05);
+  border-left: 2px solid var(--amber-dim);
+  border-radius: 0 3px 3px 0;
+  font-style: italic;
+}
+.model-desc {
+  font-size: 0.72rem;
+  color: var(--text-mid);
+  line-height: 1.7;
+}
+
+/* ── FEATURES ── */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+@media (max-width: 768px) { .features-grid { grid-template-columns: 1fr; } }
+
+.feature-card {
+  padding: 1.5rem;
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.feature-card:hover {
+  border-color: var(--border2);
+  transform: translateY(-2px);
+}
+.feature-icon {
+  font-size: 1.2rem;
+  margin-bottom: 0.75rem;
+}
+.feature-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--white);
+  margin-bottom: 0.4rem;
+  letter-spacing: 0.02em;
+}
+.feature-text {
+  font-size: 0.7rem;
+  color: var(--text-mid);
+  line-height: 1.75;
+}
+
+/* ── METRICS ── */
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 1.5rem;
+}
+.metric-item {
+  background: var(--bg1);
+  padding: 1.4rem 1.6rem;
+  transition: background 0.2s;
+}
+.metric-item:hover { background: var(--bg2); }
+.metric-abbr {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--amber);
+  letter-spacing: -0.01em;
+  margin-bottom: 0.25rem;
+}
+.metric-name {
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 0.4rem;
+}
+.metric-def {
+  font-size: 0.68rem;
+  color: var(--text-mid);
+  line-height: 1.6;
+}
+
+/* ── QUICKSTART ── */
+.quickstart {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.qs-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+.qs-tab {
+  padding: 0.7rem 1.4rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+}
+.qs-tab.active { color: var(--amber); border-bottom-color: var(--amber); }
+.qs-body { padding: 1.5rem 1.8rem; }
+.code-block {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1rem 1.2rem;
+  margin: 0.75rem 0;
+  font-size: 0.72rem;
+  line-height: 1.9;
+  overflow-x: auto;
+}
+.c-comment { color: var(--text-dim); }
+.c-cmd     { color: var(--amber); }
+.c-str     { color: var(--green); }
+.c-kw      { color: var(--blue); }
+.c-fn      { color: #c47ef5; }
+
+/* ── FOOTER ── */
+footer {
+  position: relative; z-index:1;
+  border-top: 1px solid var(--border);
+  padding: 2rem 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.footer-left {
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  letter-spacing: 0.05em;
+}
+.footer-links {
+  display: flex;
+  gap: 1.5rem;
+  list-style: none;
+}
+.footer-links a {
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.footer-links a:hover { color: var(--amber); }
+
+/* ── Animations ── */
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(18px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+@keyframes fadeLeft {
+  from { opacity:0; transform:translateX(24px); }
+  to   { opacity:1; transform:translateX(0); }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s, transform 0.6s;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="dot"></div>
+    IR Ranking Toolkit
+  </div>
+  <ul class="nav-links">
+    <li><a href="#models">Models</a></li>
+    <li><a href="#evaluation">Evaluation</a></li>
+    <li><a href="#quickstart">Quickstart</a></li>
+  </ul>
+  <span class="nav-badge">v1.0 · Operational</span>
+</nav>
+
+<!-- HERO -->
+<div style="position:relative;overflow:hidden;">
+  <div class="hero" style="position:relative;">
+    <div class="hero-eyebrow">Information Retrieval · Ranking Engine</div>
+    <h1>
+      Probabilistic<br>
+      <em>ranking,</em><br>
+      from scratch.
+    </h1>
+    <p class="hero-desc">
+      A modular IR library implementing every major retrieval paradigm —
+      BM25, VSM, LSI, Language Models, Belief Networks, and Learning to Rank —
+      with a research-grade evaluation suite.
+    </p>
+    <div class="hero-actions">
+      <a href="#quickstart" class="btn-primary">▶ Get Started</a>
+      <a href="#models" class="btn-ghost">Explore Models →</a>
+    </div>
+
+    <!-- Terminal -->
+    <div class="terminal-wrap">
+      <div class="terminal">
+        <div class="terminal-bar">
+          <div class="terminal-dot" style="background:#ff5f57"></div>
+          <div class="terminal-dot" style="background:#febc2e"></div>
+          <div class="terminal-dot" style="background:#28c840"></div>
+          <span style="margin-left:0.5rem;font-size:0.62rem;color:var(--text-dim);letter-spacing:0.1em;">ir-ranking-toolkit</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="t-cmd">$</span> python generate_sample_data.py</div>
+          <div class="t-ok">✓ inverted_index.txt  (120 postings)</div>
+          <div class="t-ok">✓ doc_term.txt        (120 entries)</div>
+          <div style="margin-top:0.4rem;"><span class="t-cmd">$</span> streamlit run app.py</div>
+          <div class="t-out">  Local URL: <span class="t-doc">http://localhost:8501</span></div>
+          <div style="margin-top:0.4rem;"><span class="t-cmd">$</span> python -c <span class="t-doc">"</span></div>
+          <div class="t-out">  from ir import rank_bm25, preprocess</div>
+          <div class="t-out">  tokens = preprocess(<span class="t-doc">'neural IR'</span>)</div>
+          <div class="t-out">  scores = rank_bm25(tokens, doc_term,</div>
+          <div class="t-out">                     terms, docs)</div>
+          <div class="t-out">  <span class="t-doc">"</span></div>
+          <div style="margin-top:0.4rem;">
+            <span class="t-ok">D2: <span class="t-num">0.8712</span></span> &nbsp;
+            <span class="t-ok">D5: <span class="t-num">0.7634</span></span>
+          </div>
+          <div><span class="t-cursor"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats-bar">
+  <div class="stat-item" style="animation-delay:0.1s">
+    <div class="stat-num">11</div>
+    <div class="stat-label">Ranking Models</div>
+  </div>
+  <div class="stat-item" style="animation-delay:0.2s">
+    <div class="stat-num">3</div>
+    <div class="stat-label">LETOR Paradigms</div>
+  </div>
+  <div class="stat-item" style="animation-delay:0.3s">
+    <div class="stat-num">8</div>
+    <div class="stat-label">Eval Metrics</div>
+  </div>
+  <div class="stat-item" style="animation-delay:0.4s">
+    <div class="stat-num">0</div>
+    <div class="stat-label">External IR deps</div>
+  </div>
+</div>
+
+<!-- MODELS -->
+<section id="models">
+  <div class="section-tag">Ranking Models</div>
+  <h2>Every major retrieval<br>paradigm, implemented.</h2>
+  <p class="lead">
+    Each model is built from first principles using only NumPy —
+    no black-box IR libraries. Equations, derivations, and references
+    are documented inline.
+  </p>
+
+  <div class="models-grid reveal">
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">BM25</div>
+        <span class="model-tag tag-prob">Probabilistic</span>
+      </div>
+      <div class="model-formula">score = IDF(t) · (k₁+1)·tf / (tf + k₁·(1-b+b·|d|/avgdl))</div>
+      <div class="model-desc">Best Match 25 with Robertson smoothing. Supports relevance feedback via Robertson–Sparck Jones weight update. Tunable k₁ and b parameters.</div>
+    </div>
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">BIR</div>
+        <span class="model-tag tag-prob">Probabilistic</span>
+      </div>
+      <div class="model-formula">w(t) = log P(t|R)/P(t|R̄) · P(t̄|R̄)/P(t̄|R)</div>
+      <div class="model-desc">Binary Independence Retrieval. Both binary and TF-IDF weighted variants. Relevance feedback updates term weights using known-relevant documents.</div>
+    </div>
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">Vector Space Model</div>
+        <span class="model-tag tag-vec">Vector</span>
+      </div>
+      <div class="model-formula">sim(q,d) = (q·d) / (‖q‖·‖d‖)</div>
+      <div class="model-desc">TF-IDF cosine similarity with Rocchio relevance feedback (α, β, γ parameters). Also includes Dice and Jaccard similarity measures.</div>
+    </div>
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">LSI / LSA</div>
+        <span class="model-tag tag-vec">Vector</span>
+      </div>
+      <div class="model-formula">M ≈ U_k · Σ_k · V_k^T &nbsp;|&nbsp; q_lsi = Σ⁻¹U^Tq</div>
+      <div class="model-desc">Latent Semantic Indexing via truncated SVD. Captures synonymy and polysemy. Query folding, term similarity, and cumulative variance analysis.</div>
+    </div>
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">Boolean + Extended</div>
+        <span class="model-tag tag-bool">Boolean</span>
+      </div>
+      <div class="model-formula">sim_OR = (Σ wᵢᵖ / |Q|)^(1/p)</div>
+      <div class="model-desc">Full AND/OR/NOT expression parser with parentheses. Extended Boolean p-norm model for soft AND/OR. Continuous relevance scores in [0,1].</div>
+    </div>
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">Language Models</div>
+        <span class="model-tag tag-prob">Probabilistic</span>
+      </div>
+      <div class="model-formula">P(t|Mᵈ) = (1-λ)·P(t|d) + λ·P(t|C)</div>
+      <div class="model-desc">Query likelihood with three smoothers: Jelinek–Mercer (λ), Dirichlet (μ), and Absolute Discounting (δ). Collection model estimated from corpus.</div>
+    </div>
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">Inference Network</div>
+        <span class="model-tag tag-neural">Inferential</span>
+      </div>
+      <div class="model-formula">P(d|q) = 1 − ∏_t (1 − P(t|q)·P(d|t))</div>
+      <div class="model-desc">Turtle & Croft (1991) belief network model. Also includes a Dempster–Shafer evidence combination variant with belief and plausibility bounds.</div>
+    </div>
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">LETOR</div>
+        <span class="model-tag tag-learn">Learning</span>
+      </div>
+      <div class="model-formula">Pointwise · Pairwise (RankNet) · Listwise (ListNet)</div>
+      <div class="model-desc">Learning to Rank with 7 features per (query, doc) pair. Ridge regression, gradient descent on preference pairs, and KL-divergence list optimization.</div>
+    </div>
+  </div>
+</section>
+
+<!-- EVALUATION -->
+<section id="evaluation" style="background:linear-gradient(180deg,transparent,var(--bg1) 30%,var(--bg1) 70%,transparent);">
+  <div class="section-tag reveal">Evaluation</div>
+  <h2 class="reveal">Research-grade<br>evaluation suite.</h2>
+  <p class="lead reveal">All standard TREC metrics implemented from scratch. Multi-query evaluation with per-query breakdown and 11-point interpolated P-R curves.</p>
+
+  <div class="metrics-row reveal">
+    <div class="metric-item">
+      <div class="metric-abbr">MAP</div>
+      <div class="metric-name">Mean Avg. Precision</div>
+      <div class="metric-def">Average of per-query AP scores. Area under the P-R curve, macro-averaged.</div>
+    </div>
+    <div class="metric-item">
+      <div class="metric-abbr">NDCG</div>
+      <div class="metric-name">Norm. Disc. Cum. Gain</div>
+      <div class="metric-def">Graded relevance metric. Penalises relevant docs ranked lower. Supports @k cutoff.</div>
+    </div>
+    <div class="metric-item">
+      <div class="metric-abbr">MRR</div>
+      <div class="metric-name">Mean Reciprocal Rank</div>
+      <div class="metric-def">1 / rank of the first relevant document. Averaged across queries.</div>
+    </div>
+    <div class="metric-item">
+      <div class="metric-abbr">P·R·F1</div>
+      <div class="metric-name">Precision · Recall · F1</div>
+      <div class="metric-def">At any cutoff k. F1 harmonic mean. R-Precision at rank |R|.</div>
+    </div>
+  </div>
+
+  <div class="features-grid reveal" style="margin-top:2rem;">
+    <div class="feature-card">
+      <div class="feature-icon">📊</div>
+      <div class="feature-title">Interactive Dashboard</div>
+      <div class="feature-text">Streamlit interface with real-time ranking, score visualisation, TF-IDF heatmaps, and model comparison radar charts.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">⚖️</div>
+      <div class="feature-title">Side-by-side Comparison</div>
+      <div class="feature-text">Run multiple models simultaneously. Rank-position matrix and normalised heatmap show agreement and divergence between models.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🎯</div>
+      <div class="feature-title">Relevance Feedback</div>
+      <div class="feature-text">Mark documents as relevant, update model weights (RSJ / Rocchio), and observe re-ranking live. Feedback loop built into the UI.</div>
+    </div>
+  </div>
+</section>
+
+<!-- QUICKSTART -->
+<section id="quickstart">
+  <div class="section-tag reveal">Quickstart</div>
+  <h2 class="reveal">Up and running<br>in three commands.</h2>
+  <p class="lead reveal">Zero configuration required. Sample data included.</p>
+
+  <div class="quickstart reveal">
+    <div class="qs-tabs">
+      <div class="qs-tab active" onclick="showTab('install')">Install</div>
+      <div class="qs-tab" onclick="showTab('dashboard')">Dashboard</div>
+      <div class="qs-tab" onclick="showTab('api')">Python API</div>
+    </div>
+    <div class="qs-body">
+      <div id="tab-install">
+        <div class="code-block">
+<span class="c-comment"># 1. Install dependencies</span>
+<span class="c-cmd">pip install</span> numpy nltk streamlit plotly pandas
+
+<span class="c-comment"># 2. Generate sample index files (10 IR/ML documents)</span>
+<span class="c-cmd">python</span> generate_sample_data.py
+
+<span class="c-comment"># 3. Launch the dashboard</span>
+<span class="c-cmd">streamlit run</span> app.py
+
+<span class="c-comment"># Or run all models in the terminal</span>
+<span class="c-cmd">python</span> run.py
+        </div>
+      </div>
+      <div id="tab-dashboard" style="display:none;">
+        <div class="code-block">
+<span class="c-comment"># Start Streamlit UI</span>
+<span class="c-cmd">streamlit run</span> app.py
+
+<span class="c-comment"># The dashboard provides:</span>
+<span class="c-comment">#  Query tab    — run any model, see ranked results + AP/P@5/R@5</span>
+<span class="c-comment">#  Compare tab  — heatmap of scores + rank-position matrix</span>
+<span class="c-comment">#  Corpus tab   — doc lengths, top terms, TF-IDF matrix heatmap</span>
+<span class="c-comment">#  Evaluate tab — MAP/MRR/NDCG across all models + radar chart</span>
+        </div>
+      </div>
+      <div id="tab-api" style="display:none;">
+        <div class="code-block">
+<span class="c-kw">from</span> ir <span class="c-kw">import</span> (
+    load_inverted_index, load_doc_term, preprocess,
+    build_tfidf_matrix, compute_tfidf,
+    rank_bm25, rank_vsm, LSIModel,
+    rank_dirichlet, rank_inference,
+    evaluate, print_evaluation_report,
+)
+
+<span class="c-comment"># Load index</span>
+ii       = <span class="c-fn">load_inverted_index</span>(<span class="c-str">'data/inverted_index.txt'</span>)
+doc_term = <span class="c-fn">load_doc_term</span>(<span class="c-str">'data/doc_term.txt'</span>)
+terms, docs = <span class="c-fn">sorted</span>(ii.keys()), <span class="c-fn">sorted</span>(doc_term.keys())
+
+<span class="c-comment"># Query with BM25 + relevance feedback</span>
+tokens = <span class="c-fn">preprocess</span>(<span class="c-str">"neural information retrieval"</span>)
+scores = <span class="c-fn">rank_bm25</span>(tokens, doc_term, terms, docs,
+                  relevant_docs=[<span class="c-str">"D2"</span>, <span class="c-str">"D4"</span>])
+
+<span class="c-comment"># Evaluate MAP / NDCG@5 / MRR</span>
+results = <span class="c-fn">evaluate</span>({<span class="c-str">"q1"</span>: scores}, {<span class="c-str">"q1"</span>: {<span class="c-str">"D2"</span>, <span class="c-str">"D4"</span>}})
+<span class="c-fn">print_evaluation_report</span>(results)
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-left">
+    IR Ranking Toolkit · Built with NumPy, NLTK, Streamlit
+  </div>
+  <ul class="footer-links">
+    <li><a href="#models">Models</a></li>
+    <li><a href="#evaluation">Evaluation</a></li>
+    <li><a href="#quickstart">Quickstart</a></li>
+  </ul>
+</footer>
+
+<script>
+// Tab switching
+function showTab(id) {
+  ['install','dashboard','api'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t===id ? 'block' : 'none';
+  });
+  document.querySelectorAll('.qs-tab').forEach((el,i) => {
+    el.classList.toggle('active', ['install','dashboard','api'][i] === id);
+  });
+}
+
+// Scroll reveal
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// Stagger stat items
+document.querySelectorAll('.stat-item').forEach((el, i) => {
+  el.style.animationDelay = (0.1 + i * 0.1) + 's';
+  el.style.animationFillMode = 'forwards';
+  el.style.animation = `fadeUp 0.6s ${0.1 + i*0.1}s forwards`;
+});
+</script>
+</body>
+</html>
