@@ -1,0 +1,5 @@
+numpy>=1.26
+nltk>=3.8
+streamlit>=1.32
+plotly>=5.18
+pandas>=2.0
